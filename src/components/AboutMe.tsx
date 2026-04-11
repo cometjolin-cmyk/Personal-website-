@@ -5,6 +5,70 @@ import { Float, MeshDistortMaterial, Sphere, PerspectiveCamera, Environment } fr
 import * as THREE from 'three';
 import { useLanguage } from '../context/LanguageContext';
 import { cn } from '../lib/utils';
+import { shaderMaterial } from '@react-three/drei';
+import { extend } from '@react-three/fiber';
+
+// Custom Hologram Shader Material
+const HologramMaterialImpl = shaderMaterial(
+  {
+    uTime: 0,
+    uColor: new THREE.Color("#00ffff"),
+    uOpacity: 0.8,
+    uGlitchIntensity: 0.0,
+  },
+  // Vertex Shader
+  `
+  varying vec3 vNormal;
+  varying vec3 vPosition;
+  varying vec2 vUv;
+  uniform float uTime;
+  uniform float uGlitchIntensity;
+
+  void main() {
+    vNormal = normalize(normalMatrix * normal);
+    vUv = uv;
+    
+    vec3 pos = position;
+    
+    // Glitch Effect (Vertex Offset)
+    if (uGlitchIntensity > 0.1) {
+      float glitch = sin(uTime * 50.0 + pos.y * 10.0) * uGlitchIntensity * 0.05;
+      pos.x += glitch;
+    }
+
+    vec4 modelPosition = modelMatrix * vec4(pos, 1.0);
+    vPosition = modelPosition.xyz;
+    gl_Position = projectionMatrix * viewMatrix * modelPosition;
+  }
+  `,
+  // Fragment Shader
+  `
+  varying vec3 vNormal;
+  varying vec3 vPosition;
+  varying vec2 vUv;
+  uniform float uTime;
+  uniform vec3 uColor;
+  uniform float uOpacity;
+
+  void main() {
+    // Fresnel Effect (Subtle pale-blue rim light)
+    vec3 viewDirection = normalize(cameraPosition - vPosition);
+    float fresnel = pow(1.0 - dot(vNormal, viewDirection), 3.5);
+    
+    // Scanlines (Shader-driven, scrolling upwards)
+    float scanline = sin(vPosition.y * 40.0 + uTime * 4.0) * 0.15 + 0.85;
+    
+    // Final Color
+    vec3 rimColor = vec3(0.7, 0.9, 1.0); // Pale blue rim
+    vec3 color = mix(uColor, rimColor, fresnel * 0.8);
+    float alpha = uOpacity * (0.4 + fresnel * 0.6) * scanline;
+    
+    gl_FragColor = vec4(color, alpha);
+  }
+  `
+);
+
+extend({ HologramMaterialImpl });
 
 // 3D Logic Core Component
 const LogicCore = ({ progress, index }: { progress: any, index: number }) => {
@@ -53,79 +117,64 @@ const LogicCore = ({ progress, index }: { progress: any, index: number }) => {
   );
 };
 
-// Hologram Avatar Component (More character-like)
-const HologramAvatar = () => {
-  const groupRef = useRef<THREE.Group>(null);
-  const [hovered, setHovered] = useState(false);
+// 2D Character Avatar Component
+const TwoDAvatar = ({ isScanning }: { isScanning: boolean }) => {
+  const mouseX = useSpring(0, { stiffness: 100, damping: 30 });
+  const mouseY = useSpring(0, { stiffness: 100, damping: 30 });
 
-  useFrame((state) => {
-    if (!groupRef.current) return;
-    
-    // Gentle floating
-    groupRef.current.position.y = Math.sin(state.clock.getElapsedTime()) * 0.15;
-    
-    // Look at mouse (limited to 15 degrees)
-    const targetX = (state.mouse.x * Math.PI) / 8;
-    const targetY = (state.mouse.y * Math.PI) / 8;
-    
-    groupRef.current.rotation.y = THREE.MathUtils.lerp(groupRef.current.rotation.y, targetX, 0.1);
-    groupRef.current.rotation.x = THREE.MathUtils.lerp(groupRef.current.rotation.x, -targetY, 0.1);
-  });
-
-  const materialProps = {
-    wireframe: true,
-    transparent: true,
-    opacity: 0.6, // Increased opacity
-    toneMapped: false,
+  const handleMouseMove = (e: React.MouseEvent) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    const x = (e.clientX - rect.left) / rect.width - 0.5;
+    const y = (e.clientY - rect.top) / rect.height - 0.5;
+    mouseX.set(x * 20);
+    mouseY.set(y * 20);
   };
 
   return (
-    <group 
-      ref={groupRef}
-      onPointerOver={() => setHovered(true)} 
-      onPointerOut={() => setHovered(false)}
+    <div 
+      className="relative w-full h-full flex items-center justify-center overflow-hidden"
+      onMouseMove={handleMouseMove}
     >
-      <Float speed={3} rotationIntensity={0.3} floatIntensity={0.8}>
-        {/* Head */}
-        <mesh position={[0, 1.3, 0]}>
-          <sphereGeometry args={[0.35, 20, 20]} />
-          <meshBasicMaterial color={hovered ? "#ff00ff" : "#00ffff"} {...materialProps} opacity={0.8} />
-        </mesh>
-        {/* Torso */}
-        <mesh position={[0, 0.4, 0]}>
-          <boxGeometry args={[0.9, 1.3, 0.4]} />
-          <meshBasicMaterial color={hovered ? "#ff00ff" : "#00ffff"} {...materialProps} opacity={0.6} />
-        </mesh>
-        {/* Arms */}
-        <mesh position={[-0.65, 0.6, 0]} rotation={[0, 0, 0.2]}>
-          <boxGeometry args={[0.2, 0.9, 0.2]} />
-          <meshBasicMaterial color={hovered ? "#ff00ff" : "#00ffff"} {...materialProps} opacity={0.5} />
-        </mesh>
-        <mesh position={[0.65, 0.6, 0]} rotation={[0, 0, -0.2]}>
-          <boxGeometry args={[0.2, 0.9, 0.2]} />
-          <meshBasicMaterial color={hovered ? "#ff00ff" : "#00ffff"} {...materialProps} opacity={0.5} />
-        </mesh>
-        {/* Legs */}
-        <mesh position={[-0.25, -0.7, 0]}>
-          <boxGeometry args={[0.3, 1.1, 0.3]} />
-          <meshBasicMaterial color={hovered ? "#ff00ff" : "#00ffff"} {...materialProps} opacity={0.5} />
-        </mesh>
-        <mesh position={[0.25, -0.7, 0]}>
-          <boxGeometry args={[0.3, 1.1, 0.3]} />
-          <meshBasicMaterial color={hovered ? "#ff00ff" : "#00ffff"} {...materialProps} opacity={0.5} />
-        </mesh>
-
-        {/* Scanning Line Effect - More visible */}
-        <gridHelper args={[6, 40, 0x00ffff, 0x00ffff]} rotation={[Math.PI / 2, 0, 0]} position={[0, 0, 0.4]} />
-      </Float>
+      {/* Background Glow */}
+      <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(0,255,255,0.1)_0%,transparent_70%)] pointer-events-none" />
       
-      {hovered && (
-        <mesh position={[0, 2, 0]}>
-          <planeGeometry args={[1.5, 0.4]} />
-          <meshBasicMaterial color="#ff00ff" transparent opacity={0.9} />
-        </mesh>
-      )}
-    </group>
+      {/* Character Illustration */}
+      <motion.div
+        style={{ x: mouseX, y: mouseY }}
+        className="relative z-10 w-full h-full flex items-center justify-center"
+      >
+        <div className="relative h-[90%] aspect-[3/4] flex items-center justify-center">
+          {/* Glow Behind */}
+          <div className="absolute inset-0 bg-[#00ffff]/20 blur-[100px] rounded-full scale-75" />
+          
+          <motion.img
+            src="https://cdn.phototourl.com/free/2026-04-11-62d24b96-6af6-47e7-beea-a776e2cbd3b2.png"
+            alt="Digital Observer 2D"
+            className="h-full w-full object-contain"
+            style={{
+              maskImage: 'radial-gradient(circle at center, black 40%, transparent 85%)',
+              WebkitMaskImage: 'radial-gradient(circle at center, black 40%, transparent 85%)',
+            }}
+            initial={{ opacity: 0, scale: 0.9 }}
+            animate={{ opacity: 1, scale: 1 }}
+            transition={{ duration: 1, ease: "easeOut" }}
+            referrerPolicy="no-referrer"
+          />
+        </div>
+        
+        {/* Subtle Floating Effect */}
+        <motion.div
+          animate={{ y: [0, -10, 0] }}
+          transition={{ duration: 4, repeat: Infinity, ease: "easeInOut" }}
+          className="absolute inset-0 pointer-events-none"
+        />
+      </motion.div>
+
+      {/* 2D Tech Overlay */}
+      <div className="absolute inset-0 pointer-events-none border border-[#00ffff]/10 m-8" />
+      <div className="absolute top-12 left-12 w-4 h-4 border-t-2 border-l-2 border-[#00ffff]/40" />
+      <div className="absolute bottom-12 right-12 w-4 h-4 border-b-2 border-r-2 border-[#00ffff]/40" />
+    </div>
   );
 };
 
@@ -225,10 +274,10 @@ export const AboutMeSection: React.FC = () => {
         </div>
 
         {/* 📍 Area 2: Core Narrative Engine (Center Stage) */}
-        <div className="col-span-1 lg:col-span-6 flex flex-col relative border-r border-brutal-white/20">
+        <div className="col-span-1 lg:col-span-6 flex flex-col relative border-r border-brutal-white/20 h-full">
           
           {/* Mobile Identity Overlay (Visible only on mobile) */}
-          <div className="lg:hidden p-4 border-b border-brutal-white/10 bg-brutal-white/[0.02] flex justify-between items-center">
+          <div className="lg:hidden p-4 border-b border-brutal-white/10 bg-brutal-white/[0.02] flex justify-between items-center shrink-0">
             <span className="font-mono text-[10px] font-bold text-[#ff00ff]">
               [ {t('bio_identity')} ]
             </span>
@@ -246,9 +295,9 @@ export const AboutMeSection: React.FC = () => {
             </Canvas>
           </div>
 
-          {/* Top: Scroll-triggered Narrative */}
-          <div className="h-[45%] p-8 lg:p-12 flex flex-col justify-center relative z-10 border-b border-brutal-white/10">
-            <div className="relative h-48 lg:h-64">
+          {/* Top: Scroll-triggered Narrative (Top 25%) */}
+          <div className="h-[25%] p-6 lg:p-10 flex flex-col justify-center relative z-10 border-b border-brutal-white/10 shrink-0">
+            <div className="relative h-24 lg:h-32">
               {phases.map((phase, i) => (
                 <PhaseText 
                   key={i} 
@@ -261,45 +310,50 @@ export const AboutMeSection: React.FC = () => {
             </div>
           </div>
           
-          {/* Bottom: Interactive Avatar Hub */}
+          {/* Middle: Interactive Avatar Hub (Middle 50% Layer) */}
           <div 
-            className="flex-1 relative flex items-center justify-center overflow-hidden group cursor-crosshair z-20"
+            className="h-[50%] relative flex items-center justify-center group cursor-crosshair z-20 border-b border-brutal-white/10"
             onMouseEnter={() => setIsScanning(true)}
             onMouseLeave={() => setIsScanning(false)}
-            style={{ minHeight: '350px' }}
           >
-            <div className="absolute inset-0 bg-gradient-to-t from-[#00ffff]/10 to-transparent pointer-events-none" />
-            <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(0,255,255,0.05)_0%,transparent_70%)] pointer-events-none" />
-            
-            <Canvas 
-              style={{ height: '100%', width: '100%', background: 'transparent' }}
-              camera={{ position: [0, 0, 5], fov: 50 }}
-            >
-              <ambientLight intensity={0.5} />
-              <pointLight position={[10, 10, 10]} />
-              <HologramAvatar />
-            </Canvas>
-
-            <div className="absolute bottom-4 left-1/2 -translate-x-1/2 font-mono text-[8px] tracking-[0.2em] opacity-20 pointer-events-none">
-              AVATAR_SYSTEM_v1.0.4_ONLINE
+            <div className="absolute top-4 left-1/2 -translate-x-1/2 font-mono text-[8px] tracking-[0.3em] text-[#00ffff] opacity-60 pointer-events-none flex flex-col items-center gap-1">
+              <span className="animate-pulse">[ AVATAR_ID: HSU_CHIA_LING / CORE_NODE ]</span>
             </div>
 
-            {/* Scanning UI Overlay */}
-            <AnimatePresence>
-              {isScanning && (
+            <TwoDAvatar isScanning={isScanning} />
+
+            <div className="absolute bottom-4 left-1/2 -translate-x-1/2 font-mono text-[8px] tracking-[0.2em] text-[#00ffff] opacity-60 pointer-events-none flex flex-col items-center gap-1">
+              <div className="flex gap-4">
+                <span>[ CHARACTER_MATRIX ]</span>
+                <span className="text-[#ff00ff]">[ STATUS: ONLINE ]</span>
+              </div>
+            </div>
+          </div>
+
+          {/* Bottom: Status & Metadata (Bottom 25%) */}
+          <div className="h-[25%] p-6 lg:p-8 flex flex-col justify-between relative z-10 bg-brutal-white/[0.01]">
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-1">
+                <div className="text-[8px] font-mono opacity-30 uppercase tracking-widest">System_Uptime</div>
+                <div className="text-xs font-mono text-[#00ffff]">99.9982%</div>
+              </div>
+              <div className="space-y-1 text-right">
+                <div className="text-[8px] font-mono opacity-30 uppercase tracking-widest">Neural_Sync</div>
+                <div className="text-xs font-mono text-[#ff00ff]">STABLE</div>
+              </div>
+            </div>
+            
+            <div className="flex justify-between items-end">
+              <div className="font-mono text-[10px] opacity-20">
+                // ARCHITECT_MODE: ENABLED
+              </div>
+              <div className="w-32 h-1 bg-brutal-white/10 relative overflow-hidden">
                 <motion.div 
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  exit={{ opacity: 0 }}
-                  className="absolute inset-0 pointer-events-none flex flex-col items-center justify-center"
-                >
-                  <div className="w-full h-[1px] bg-[#ff00ff] absolute top-1/2 animate-[scan_2s_linear_infinite]" />
-                  <div className="mt-32 font-mono text-[10px] text-[#ff00ff] tracking-[0.5em] animate-pulse">
-                    [ SCANNING_BIOMETRICS... ]
-                  </div>
-                </motion.div>
-              )}
-            </AnimatePresence>
+                  className="absolute inset-y-0 left-0 bg-[#00ffff]"
+                  style={{ width: scrollYProgress }}
+                />
+              </div>
+            </div>
           </div>
         </div>
 
