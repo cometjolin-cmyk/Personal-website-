@@ -1,0 +1,151 @@
+@import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap');
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  
+  --color-brutal-black: #080808;
+  --color-brutal-white: #f0f0f0;
+  --color-brutal-gray: #2a2a2a;
+  --color-crt-green: #00ff41;
+}
+
+@layer base {
+  body {
+    @apply bg-brutal-black text-brutal-white font-sans selection:bg-brutal-white selection:text-brutal-black;
+    overflow-x: hidden;
+  }
+
+  /* Custom Scrollbar */
+  ::-webkit-scrollbar {
+    width: 4px;
+  }
+  ::-webkit-scrollbar-track {
+    @apply bg-brutal-black;
+  }
+  ::-webkit-scrollbar-thumb {
+    @apply bg-brutal-gray hover:bg-brutal-white transition-colors;
+  }
+}
+
+@layer utilities {
+  .crt-overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: linear-gradient(
+      rgba(18, 16, 16, 0) 50%,
+      rgba(0, 0, 0, 0.1) 50%
+    ),
+    linear-gradient(
+      90deg,
+      rgba(255, 0, 0, 0.03),
+      rgba(0, 255, 0, 0.01),
+      rgba(0, 0, 255, 0.03)
+    );
+    background-size: 100% 3px, 3px 100%;
+    pointer-events: none;
+    z-index: 9999;
+  }
+
+  .crt-flicker {
+    animation: flicker 0.15s infinite;
+  }
+
+  @keyframes flicker {
+    0% { opacity: 0.97; }
+    5% { opacity: 0.95; }
+    10% { opacity: 0.9; }
+    15% { opacity: 0.98; }
+    20% { opacity: 0.92; }
+    25% { opacity: 0.99; }
+    30% { opacity: 0.94; }
+    35% { opacity: 0.96; }
+    40% { opacity: 0.91; }
+    45% { opacity: 0.98; }
+    50% { opacity: 0.93; }
+    55% { opacity: 0.97; }
+    60% { opacity: 0.95; }
+    65% { opacity: 0.9; }
+    70% { opacity: 0.98; }
+    75% { opacity: 0.92; }
+    80% { opacity: 0.99; }
+    85% { opacity: 0.94; }
+    90% { opacity: 0.96; }
+    95% { opacity: 0.91; }
+    100% { opacity: 0.98; }
+  }
+
+  .scanline {
+    width: 100%;
+    height: 100px;
+    z-index: 9998;
+    background: linear-gradient(
+      0deg,
+      rgba(0, 0, 0, 0) 0%,
+      rgba(255, 255, 255, 0.05) 10%,
+      rgba(0, 0, 0, 0.1) 100%
+    );
+    opacity: 0.1;
+    position: fixed;
+    bottom: 100%;
+    animation: scanline 8s linear infinite;
+    pointer-events: none;
+  }
+
+  @keyframes scanline {
+    0% { bottom: 100%; }
+    80% { bottom: 100%; }
+    100% { bottom: -100px; }
+  }
+
+  .glitch-text {
+    position: relative;
+    display: inline-block;
+  }
+
+  .glitch-text::before,
+  .glitch-text::after {
+    content: attr(data-text);
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: inherit;
+  }
+
+  .glitch-text::before {
+    left: 2px;
+    text-shadow: -2px 0 #ff00c1;
+    clip: rect(44px, 450px, 56px, 0);
+    animation: glitch-anim 5s infinite linear alternate-reverse;
+  }
+
+  .glitch-text::after {
+    left: -2px;
+    text-shadow: -2px 0 #00fff9, 2px 2px #ff00c1;
+    animation: glitch-anim2 1s infinite linear alternate-reverse;
+  }
+
+  @keyframes glitch-anim {
+    0% { clip: rect(31px, 9999px, 94px, 0); }
+    20% { clip: rect(62px, 9999px, 42px, 0); }
+    40% { clip: rect(16px, 9999px, 78px, 0); }
+    60% { clip: rect(87px, 9999px, 11px, 0); }
+    80% { clip: rect(43px, 9999px, 56px, 0); }
+    100% { clip: rect(9px, 9999px, 29px, 0); }
+  }
+
+  @keyframes glitch-anim2 {
+    0% { clip: rect(65px, 9999px, 100px, 0); }
+    20% { clip: rect(25px, 9999px, 50px, 0); }
+    40% { clip: rect(85px, 9999px, 10px, 0); }
+    60% { clip: rect(45px, 9999px, 30px, 0); }
+    80% { clip: rect(15px, 9999px, 80px, 0); }
+    100% { clip: rect(55px, 9999px, 20px, 0); }
+  }
+}
