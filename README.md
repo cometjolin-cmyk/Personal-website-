@@ -1,20 +1,41 @@
-<div align="center">
-<img width="1200" height="475" alt="GHBanner" src="https://github.com/user-attachments/assets/0aa67016-6eaf-458a-adb2-6e31a0763ed6" />
-</div>
+# TERMINAL_01 個人作品集
 
-# Run and deploy your AI Studio app
+復古終端機風格的個人作品集，用電影感轉場介紹作品和成長歷程。
 
-This contains everything you need to run your app locally.
+## 功能
 
-View your app in AI Studio: https://ai.studio/apps/36a1bedb-9678-4f51-85bb-84d88492e58c
+- 便當點餐、MBTI、CNN 三個作品的問題、做法和成果
+- 四階段成長歷程：曾經、轉折、現在、未來
+- 3D 效果與中英文切換
 
-## Run Locally
+## 開始使用
 
-**Prerequisites:**  Node.js
+需要 Node.js 20 以上。
 
+```bash
+git clone https://github.com/cometjolin-cmyk/Personal-website-.git ./Personal-website
+cd ./Personal-website
+npm install
+npm run dev
+```
 
-1. Install dependencies:
-   `npm install`
-2. Set the `GEMINI_API_KEY` in [.env.local](.env.local) to your Gemini API key
-3. Run the app:
-   `npm run dev`
+打開 http://localhost:3000 。
+
+建置正式版本：`npm run build`，結果在 `dist/`。
+
+## 怎麼用
+
+從導覽列切換作品和自我介紹。點作品可以看完整說明。
+
+## 使用技術
+
+React、TypeScript、Vite、Tailwind CSS、React Three Fiber
+
+## 檔案說明
+
+`src/components/Portfolio.tsx`（作品）、`About.tsx` 和 `AboutMe.tsx`（介紹）、`src/context/LanguageContext.tsx`（語言）
+
+## 已知限制
+
+- 較新的作品集請看 [JolinWeb](https://github.com/cometjolin-cmyk/JolinWeb)。
+- 部分成果描述（例如完測率提升）沒有附上數據，正式投履歷前建議補上依據或改寫。
